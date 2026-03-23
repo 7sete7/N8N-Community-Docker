@@ -1,0 +1,51 @@
+services:
+  n8n:
+    image: n8nio/n8n:latest
+    restart: always
+    container_name: n8n
+    networks:
+      - n8n-network
+    environment:
+      - N8N_HOST=${N8N_HOST:-localhost}
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - NODE_ENV=production
+      - WEBHOOK_URL=${WEBHOOK_URL:-http://localhost:5678/}
+      - GENERIC_TIMEZONE=${GENERIC_TIMEZONE:-UTC}
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
+    volumes:
+      - ./data:/home/node/.n8n
+      - ./workflows:/home/node/workflows
+      - ./credentials:/home/node/credentials
+    entrypoint: /bin/sh
+    command: -c "
+      if [ -d /home/node/credentials ] && [ \"$(ls -A /home/node/credentials)\" ]; then
+      echo 'Importing credentials...';
+      n8n import:credentials --input=/home/node/credentials;
+      fi;
+
+      if [ -d /home/node/workflows ] && [ \"$(ls -A /home/node/workflows)\" ]; then
+      echo 'Importing workflows...';
+      n8n import:workflow --separate --input=/home/node/workflows;
+      fi;
+
+      n8n start"
+
+  caddy:
+    image: caddy:latest
+    restart: always
+    container_name: caddy
+    networks:
+      - n8n-network
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - ./caddy_data:/data
+      - ./caddy_config:/config
+    depends_on:
+      - n8n
+
+networks:
+  n8n-network:
